@@ -11,9 +11,14 @@ if _PLUGIN_DIRECTORY not in sys.path:
     sys.path.insert(0, _PLUGIN_DIRECTORY)
 
 try:
-    from .action import NextJlcAction
-except ImportError:  # pragma: no cover - supports KiCad's direct plugin loader
-    from action import NextJlcAction
+    import pcbnew  # noqa: F401
+except ImportError:
+    # Allow conversion modules and their tests to be imported outside KiCad.
+    pass
+else:
+    try:
+        from .action import NextJlcAction
+    except ImportError:  # pragma: no cover - supports KiCad's direct plugin loader
+        from action import NextJlcAction
 
-
-NextJlcAction().register()
+    NextJlcAction().register()

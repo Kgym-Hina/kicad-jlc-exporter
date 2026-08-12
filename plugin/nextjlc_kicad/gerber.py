@@ -9,6 +9,11 @@ import random
 import re
 from pathlib import Path
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover
+    from i18n import tr
+
 
 @dataclass(frozen=True)
 class ValidationReport:
@@ -27,6 +32,7 @@ GERBER_EXTENSIONS = {
     ".gbb",
     ".gbc",
     ".gbd",
+    ".gbl",
     ".gbo",
     ".gbp",
     ".gbs",
@@ -238,7 +244,7 @@ def validate_gerber_files(filenames: list[str]) -> ValidationReport:
         "Gerber_TopSolderMaskLayer",
     )
     errors = [
-        f"缺少必需文件：{prefix}"
+        tr("missing_required", prefix=prefix)
         for prefix in required
         if not any(name.startswith(prefix) for name in filenames)
     ]
@@ -251,22 +257,22 @@ def validate_gerber_files(filenames: list[str]) -> ValidationReport:
     if has_top:
         if not any(name.startswith("Gerber_TopSolderMaskLayer") for name in filenames):
             if not any("Gerber_TopSolderMaskLayer" in error for error in errors):
-                errors.append("顶层铜箔存在，但缺少 Gerber_TopSolderMaskLayer。")
+                errors.append(tr("missing_top_mask"))
         if not any(name.startswith("Gerber_TopSilkscreenLayer") for name in filenames):
-            warnings.append("未找到顶层丝印层。")
+            warnings.append(tr("missing_top_silk"))
         if not any(name.startswith("Gerber_TopPasteMaskLayer") for name in filenames):
-            warnings.append("未找到顶层锡膏层，贴片板通常需要该文件。")
+            warnings.append(tr("missing_top_paste"))
 
     if has_bottom:
         if not any(name.startswith("Gerber_BottomSolderMaskLayer") for name in filenames):
-            errors.append("底层铜箔存在，但缺少 Gerber_BottomSolderMaskLayer。")
+            errors.append(tr("missing_bottom_mask"))
         if not any(name.startswith("Gerber_BottomSilkscreenLayer") for name in filenames):
-            warnings.append("未找到底层丝印层。")
+            warnings.append(tr("missing_bottom_silk"))
         if not any(name.startswith("Gerber_BottomPasteMaskLayer") for name in filenames):
-            warnings.append("未找到底层锡膏层。")
+            warnings.append(tr("missing_bottom_paste"))
 
     if has_top and inner_count > 0 and not has_bottom:
-        errors.append("层叠无效：存在内层铜箔时必须同时存在底层铜箔。")
+        errors.append(tr("invalid_stackup"))
 
     return ValidationReport(
         layer_count=int(has_top) + int(has_bottom) + inner_count,

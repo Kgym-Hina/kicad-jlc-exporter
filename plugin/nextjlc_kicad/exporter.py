@@ -10,6 +10,11 @@ import subprocess
 import sys
 from typing import Sequence
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover
+    from i18n import tr
+
 
 class ExportError(RuntimeError):
     """A user-facing error raised while invoking KiCad's export CLI."""
@@ -40,6 +45,27 @@ def _candidate_cli_paths() -> list[Path]:
                 Path.home() / "Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
             )
         )
+    elif sys_platform_is_windows():
+        for variable in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            root = os.environ.get(variable, "").strip()
+            if not root:
+                continue
+            candidates.extend(
+                (
+                    Path(root) / "KiCad/10.0/bin/kicad-cli.exe",
+                    Path(root) / "KiCad/10/bin/kicad-cli.exe",
+                    Path(root) / "Programs/KiCad/10.0/bin/kicad-cli.exe",
+                )
+            )
+    else:
+        candidates.extend(
+            (
+                Path("/usr/bin/kicad-cli"),
+                Path("/usr/local/bin/kicad-cli"),
+                Path("/opt/kicad/bin/kicad-cli"),
+                Path("/snap/bin/kicad-cli"),
+            )
+        )
 
     unique: list[Path] = []
     for path in candidates:
@@ -52,14 +78,15 @@ def sys_platform_is_macos() -> bool:
     return sys.platform == "darwin"
 
 
+def sys_platform_is_windows() -> bool:
+    return sys.platform == "win32"
+
+
 def find_kicad_cli() -> Path:
     for path in _candidate_cli_paths():
-        if path.is_file() and os.access(path, os.X_OK):
+        if path.is_file() and (sys_platform_is_windows() or os.access(path, os.X_OK)):
             return path
-    raise ExportError(
-        "未找到 KiCad 10 的 kicad-cli。请确认已安装 KiCad 10，"
-        "或设置 KICAD_CLI 指向 kicad-cli。"
-    )
+    raise ExportError(tr("cli_not_found"))
 
 
 def _save_board(board: object, destination: Path) -> None:
@@ -72,14 +99,14 @@ def _save_board(board: object, destination: Path) -> None:
     if callable(save_board):
         result = save_board(str(destination), board)
         if result is False:
-            raise ExportError("无法保存当前电路板的临时副本。")
+            raise ExportError(tr("save_copy_failed"))
     else:
         save_method = getattr(board, "Save", None)
         if not callable(save_method) or save_method(str(destination)) is False:
-            raise ExportError("当前 KiCad 版本不支持保存电路板临时副本。")
+            raise ExportError(tr("save_copy_unsupported"))
 
     if not destination.is_file():
-        raise ExportError("KiCad 未能生成电路板临时副本。")
+        raise ExportError(tr("save_copy_missing"))
 
 
 def _run_cli(cli: Path, arguments: Sequence[str], action_name: str) -> None:
@@ -94,9 +121,9 @@ def _run_cli(cli: Path, arguments: Sequence[str], action_name: str) -> None:
             timeout=300,
         )
     except OSError as error:
-        raise ExportError(f"无法启动 KiCad {action_name}：{error}") from error
+        raise ExportError(tr("start_cli_failed", action=action_name, error=error)) from error
     except subprocess.TimeoutExpired as error:
-        raise ExportError(f"KiCad {action_name} 超时，请检查电路板是否包含异常图形。") from error
+        raise ExportError(tr("cli_timeout", action=action_name)) from error
 
     if completed.returncode == 0:
         return
@@ -104,8 +131,8 @@ def _run_cli(cli: Path, arguments: Sequence[str], action_name: str) -> None:
     detail = (completed.stderr or completed.stdout).strip()
     if len(detail) > 1000:
         detail = detail[-1000:]
-    suffix = f"\n\nKiCad 信息：\n{detail}" if detail else ""
-    raise ExportError(f"KiCad {action_name} 失败。{suffix}")
+    suffix = tr("cli_details", detail=detail) if detail else ""
+    raise ExportError(tr("cli_failed", action=action_name, details=suffix))
 
 
 def _drill_origin(board: object) -> str:
@@ -122,7 +149,7 @@ def export_board(board: object, workspace: Path) -> ExportResult:
 
     source_name = str(getattr(board, "GetFileName")())
     if not source_name or source_name == ".":
-        raise ExportError("请先保存电路板，再执行 NeXTJLC 导出。")
+        raise ExportError(tr("save_board_first"))
 
     source = Path(source_name).expanduser()
     board_filename = source.name if source.suffix else "board.kicad_pcb"
@@ -151,7 +178,7 @@ def export_board(board: object, workspace: Path) -> ExportResult:
             "--board-plot-params",
             str(board_file),
         ),
-        "Gerber 导出",
+        tr("gerber_export"),
     )
     _run_cli(
         cli,
@@ -174,6 +201,6 @@ def export_board(board: object, workspace: Path) -> ExportResult:
             "--excellon-separate-th",
             str(board_file),
         ),
-        "钻孔导出",
+        tr("drill_export"),
     )
     return ExportResult(board_file, gerber_dir, drill_dir)

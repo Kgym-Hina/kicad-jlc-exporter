@@ -1,8 +1,8 @@
 {
   "$schema": "https://go.kicad.org/pcm/schemas/v2",
   "name": "KiCad JLC Exporter",
-  "description": "Export KiCad 10 PCB fabrication files for JLCPCB on macOS.",
-  "description_full": "A KiCad 10 PCB Editor external plugin that uses the board's Gerber plot settings, converts Gerber and Excellon drill output to JLCPCB-compatible filenames and formats, and writes the converted files to a ZIP archive. The plugin runs locally and does not upload board data.",
+  "description": "Export KiCad 10 PCB fabrication files for JLCPCB on Windows, Linux, and macOS.",
+  "description_full": "A multilingual KiCad 10 PCB Editor external plugin that uses the board's Gerber plot settings, converts Gerber and Excellon drill output to JLCPCB-compatible filenames and formats, and writes the converted files to a ZIP archive. The plugin runs locally, does not upload board data, and provides English and Simplified Chinese user interfaces.",
   "identifier": "com.github.kgym-hina.kicad-jlc-exporter",
   "type": "fab",
   "author": {
@@ -30,11 +30,13 @@
   ],
   "versions": [
     {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "status": "testing",
       "kicad_version": "10.0",
       "kicad_version_max": "10.99",
       "platforms": [
+        "windows",
+        "linux",
         "macos"
       ],
       "runtime": "swig"

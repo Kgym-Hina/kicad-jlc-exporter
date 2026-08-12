@@ -10,6 +10,7 @@ import re
 try:
     from .archive import write_zip
     from .drill import process_drill_files
+    from .i18n import tr
     from .gerber import (
         add_fingerprint,
         get_gerber_header,
@@ -23,6 +24,7 @@ try:
 except ImportError:  # pragma: no cover - supports KiCad's direct plugin loader
     from archive import write_zip
     from drill import process_drill_files
+    from i18n import tr
     from gerber import (
         add_fingerprint,
         get_gerber_header,
@@ -63,7 +65,7 @@ def _files_in(directory: Path, predicate: object) -> list[Path]:
 def _put_file(files: dict[str, str], filename: str, content: str) -> None:
     previous = files.get(filename)
     if previous is not None and previous != content:
-        raise ConversionError(f"多个导出文件映射到了同一个嘉立创文件名：{filename}")
+        raise ConversionError(tr("duplicate_target", filename=filename))
     files[filename] = content
 
 
@@ -83,7 +85,7 @@ def _convert_gerbers(gerber_dir: Path, files: dict[str, str]) -> None:
 def _convert_drills(drill_dir: Path, files: dict[str, str]) -> tuple[str, ...]:
     sources = _files_in(drill_dir, is_drill_file)
     if not sources:
-        return ("未找到 KiCad 钻孔文件。",)
+        return (tr("no_drill_files"),)
 
     result = process_drill_files(
         [_read_text(source) for source in sources],
@@ -95,7 +97,7 @@ def _convert_drills(drill_dir: Path, files: dict[str, str]) -> tuple[str, ...]:
         _put_file(files, "Drill_NPTH_Through.DRL", result.npth_content)
     warnings = list(result.warnings)
     if not result.pth_content and not result.npth_content:
-        warnings.append("未从钻孔文件中解析到有效孔数据。")
+        warnings.append(tr("no_drill_data"))
     return tuple(warnings)
 
 
@@ -111,7 +113,7 @@ def convert_exported_files(
     validation = validate_gerber_files(list(files))
     if validation.errors:
         details = "\n".join(f"- {error}" for error in validation.errors)
-        raise ConversionError(f"嘉立创文件校验失败：\n{details}")
+        raise ConversionError(tr("validation_failed", details=details))
 
     warnings.extend(validation.warnings)
     _put_file(files, "如何进行PCB下单.txt", get_order_guide_text())

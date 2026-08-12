@@ -7,8 +7,10 @@ import re
 
 try:
     from .gerber import get_drill_header
+    from .i18n import tr
 except ImportError:  # pragma: no cover - supports KiCad's direct plugin loader
     from gerber import get_drill_header
+    from i18n import tr
 
 
 INCH_TO_MM = 25.4
@@ -208,7 +210,7 @@ def process_drill_files(contents: list[str], filenames: list[str]) -> DrillResul
     for content, filename in zip(contents, filenames):
         lower = filename.lower()
         if re.search(r"\.tx[1-6]$", lower):
-            warnings.append(f"已跳过盲埋孔文件：{filename}")
+            warnings.append(tr("skipped_buried", filename=filename))
             continue
 
         operations = parse_kicad_excellon(content, filename)

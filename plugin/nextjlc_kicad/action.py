@@ -10,14 +10,20 @@ try:
     import pcbnew
     import wx
 except ImportError as error:  # pragma: no cover - loaded by KiCad only
-    raise RuntimeError("NeXTJLC 插件必须由 KiCad PCB 编辑器加载。") from error
+    try:
+        from .i18n import tr
+    except ImportError:
+        from i18n import tr
+    raise RuntimeError(tr("must_run_in_kicad")) from error
 
 try:
     from .converter import ConversionError, convert_exported_files, make_output_name
     from .exporter import ExportError, export_board
+    from .i18n import tr
 except ImportError:  # pragma: no cover - supports KiCad's direct plugin loader
     from converter import ConversionError, convert_exported_files, make_output_name
     from exporter import ExportError, export_board
+    from i18n import tr
 
 
 def _parent_window() -> wx.Window | None:
@@ -29,21 +35,21 @@ def _parent_window() -> wx.Window | None:
 
 class NextJlcAction(pcbnew.ActionPlugin):
     def defaults(self) -> None:
-        self.name = "NeXTJLC：一键导出嘉立创文件"
-        self.category = "制造输出"
-        self.description = "使用当前电路板的 Gerber 设置，生成嘉立创 ZIP 文件"
+        self.name = tr("plugin_name")
+        self.category = tr("category")
+        self.description = tr("description")
         self.show_toolbar_button = False
 
     def Run(self) -> None:
         board = pcbnew.GetBoard()
         if board is None:
-            wx.MessageBox("当前没有打开的电路板。", "NeXTJLC", wx.OK | wx.ICON_WARNING, _parent_window())
+            wx.MessageBox(tr("no_board"), "NeXTJLC", wx.OK | wx.ICON_WARNING, _parent_window())
             return
 
         board_name = str(board.GetFileName())
         if not board_name or board_name == ".":
             wx.MessageBox(
-                "请先保存电路板，再执行 NeXTJLC 导出。",
+                tr("save_board_first"),
                 "NeXTJLC",
                 wx.OK | wx.ICON_WARNING,
                 _parent_window(),
@@ -54,7 +60,7 @@ class NextJlcAction(pcbnew.ActionPlugin):
         default_directory = str(Path(board_name).expanduser().parent)
         dialog = wx.DirDialog(
             parent,
-            "选择嘉立创 ZIP 输出目录",
+            tr("choose_output"),
             defaultPath=default_directory,
             style=wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST,
         )
@@ -85,7 +91,7 @@ class NextJlcAction(pcbnew.ActionPlugin):
 
                 if final_zip.exists():
                     overwrite = wx.MessageBox(
-                        f"文件已存在：\n{final_zip.name}\n\n是否覆盖？",
+                        tr("file_exists", name=final_zip.name),
                         "NeXTJLC",
                         wx.YES_NO | wx.ICON_QUESTION,
                         parent,
@@ -96,16 +102,16 @@ class NextJlcAction(pcbnew.ActionPlugin):
 
             warning_text = ""
             if conversion.warnings:
-                warning_text = "\n\n提示：\n" + "\n".join(conversion.warnings)
+                warning_text = tr("notes", warnings="\n".join(conversion.warnings))
             wx.MessageBox(
-                f"嘉立创文件已导出：\n{final_zip}{warning_text}",
+                tr("exported", path=final_zip, warnings=warning_text),
                 "NeXTJLC",
                 wx.OK | wx.ICON_INFORMATION,
                 parent,
             )
         except (ConversionError, ExportError, OSError) as error:
             wx.MessageBox(
-                f"导出失败：\n{error}",
+                tr("export_failed", error=error),
                 "NeXTJLC",
                 wx.OK | wx.ICON_ERROR,
                 parent,

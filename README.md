@@ -1,12 +1,13 @@
 # KiCad JLC Exporter
 
-KiCad 10 PCB Editor 外部插件：使用当前电路板的 Gerber/钻孔设置，一键生成嘉立创可用的制造文件 ZIP。
+KiCad 10 PCB Editor 外部插件：在 Windows、Linux 和 macOS 上使用当前电路板的 Gerber/钻孔设置，一键生成嘉立创可用的制造文件 ZIP。
 
 插件在本地完成导出和转换，不上传电路板、工程文件或制造文件。
 
 ## 功能
 
-- 支持 KiCad 10，首发支持 macOS。
+- 支持 Windows、Linux 和 macOS 上的 KiCad 10。
+- 根据 KiCad/操作系统语言自动显示简体中文或英文，也可用 `KICAD_JLC_LANGUAGE` 覆盖。
 - 通过 KiCad 官方 PCM（Plugin and Content Manager）归档安装。
 - 也支持手动安装为 PCB Editor 的 External Action Plugin。
 - 从当前 PCB 编辑器状态创建临时电路板副本，不修改原始工程。
@@ -19,19 +20,21 @@ KiCad 10 PCB Editor 外部插件：使用当前电路板的 Gerber/钻孔设置�
 
 ## 系统要求
 
-- macOS
+- Windows、Linux 或 macOS
 - KiCad 10.0 或更高的 KiCad 10.x 版本
 - `kicad-cli`：标准安装路径为：
 
-  `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`
+  - Windows：`C:\Program Files\KiCad\10.0\bin\kicad-cli.exe`
+  - Linux：通常为 `/usr/bin/kicad-cli`
+  - macOS：`/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`
 
 如果 KiCad 安装在其他位置，可以在启动 KiCad 的环境中设置 `KICAD_CLI`，指向实际的 `kicad-cli` 文件。
 
 ## 安装方式一：KiCad 插件和内容管理器
 
-1. 运行 `scripts/package_macos.sh` 生成 `dist/kicad-jlc-exporter-0.1.0-pcm.zip`。
+1. 运行 `python scripts/package.py` 生成 `dist/kicad-jlc-exporter-0.2.0-pcm.zip`。
 2. 打开 KiCad 主窗口，选择 `工具 → 插件和内容管理器`。
-3. 点击 `从文件安装…`，选择 `dist/kicad-jlc-exporter-0.1.0-pcm.zip`。
+3. 点击 `从文件安装…`，选择 `dist/kicad-jlc-exporter-0.2.0-pcm.zip`。
 4. 应用安装变更，然后重新打开 PCB 编辑器。
 5. 在 PCB 编辑器中打开 `工具 → 外部插件`，即可看到 `NeXTJLC：一键导出嘉立创文件`。
 
@@ -53,11 +56,13 @@ plugins/
 
 ## 安装方式二：手动 External Plugin
 
-1. 运行 `scripts/package_macos.sh` 生成 `dist/kicad-jlc-exporter-0.1.0-external.zip`。
+1. 运行 `python scripts/package.py` 生成 `dist/kicad-jlc-exporter-0.2.0-external.zip`。
 2. 关闭 KiCad PCB 编辑器。
 3. 将归档中的 `plugin/nextjlc_kicad` 文件夹复制到：
 
-   `~/Documents/KiCad/10.0/scripting/plugins/`
+   - Windows：`%USERPROFILE%\Documents\KiCad\10.0\scripting\plugins\`
+   - Linux：`~/Documents/KiCad/10.0/scripting/plugins/`
+   - macOS：`~/Documents/KiCad/10.0/scripting/plugins/`
 
    如果使用了自定义脚本目录，可以在 KiCad Python 控制台查看 `pcbnew.PLUGIN_DIRECTORIES_SEARCH`。
 4. 重新打开 PCB 编辑器，进入 `工具 → 外部插件`。
@@ -107,31 +112,59 @@ Gerber 层名会映射为嘉立创常用名称，例如：
 │       ├── drill.py          # Excellon 解析和嘉立创钻孔输出
 │       └── archive.py        # 只写入转换结果的 ZIP 归档
 ├── scripts/
-│   └── package_macos.sh      # 生成 PCM 包和手动安装包
+│   ├── package.py            # 跨平台生成 PCM 包和手动安装包
+│   └── official_metadata.py  # 生成官方仓库提交用元数据
+├── tests/                    # 不依赖 KiCad 的转换与平台测试
 ├── LICENSE
 └── LICENSES/
 ```
 
 ## 开发与打包
 
-在 macOS 上执行：
+在 Windows、Linux 或 macOS 上执行：
 
 ```bash
-./scripts/package_macos.sh
+python scripts/package.py
 ```
 
 生成文件：
 
 ```text
-dist/kicad-jlc-exporter-0.1.0-pcm.zip
-dist/kicad-jlc-exporter-0.1.0-external.zip
+dist/kicad-jlc-exporter-0.2.0-pcm.zip
+dist/kicad-jlc-exporter-0.2.0-external.zip
 ```
 
-源码按导出、转换、钻孔、Gerber、归档和 KiCad UI 入口拆分，便于后续增加 Windows/Linux 支持或替换 KiCad IPC API。
+运行测试：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+源码按导出、转换、钻孔、Gerber、归档、国际化和 KiCad UI 入口拆分。GitHub Actions 会在 Windows、Ubuntu 和 macOS 上执行测试及打包。
+
+## 语言
+
+插件默认跟随 KiCad/操作系统语言，当前提供简体中文和英文；其他语言环境回退到英文。调试或需要固定语言时，在启动 KiCad 前设置：
+
+```text
+KICAD_JLC_LANGUAGE=zh_CN
+KICAD_JLC_LANGUAGE=en_US
+```
+
+## 官方 KiCad 插件仓库
+
+正式发布 PCM ZIP 后，可生成官方仓库需要的带下载地址、SHA-256 和大小的元数据：
+
+```bash
+python scripts/official_metadata.py \
+  --download-url https://github.com/Kgym-Hina/kicad-jlc-exporter/releases/download/v0.2.0/kicad-jlc-exporter-0.2.0-pcm.zip
+```
+
+输出位于 `dist/official/com.github.kgym-hina.kicad-jlc-exporter/metadata.json`，用于向 KiCad 的 GitLab Package Metadata 仓库提交合并请求。归档内部的 `metadata.json` 不应包含 `download_*` 字段。
 
 ## 当前限制
 
-- 当前版本只声明支持 KiCad 10.x macOS。
+- 跨平台 CI 会验证路径探测、转换和打包；完整 GUI 导出仍需在各平台安装 KiCad 10 后进行集成测试。
 - 需要 PCB 已保存，并且 KiCad 能找到 `kicad-cli`。
 - 需要至少存在板框、顶层铜箔和顶层阻焊层；否则插件会在生成 ZIP 前提示错误。
 - 由于 KiCad 11 将移除 SWIG Python 绑定，后续版本需要迁移到 KiCad IPC API；本版本为了支持 KiCad 10 使用 SWIG Action Plugin。
